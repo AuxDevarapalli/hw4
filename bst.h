@@ -201,6 +201,7 @@ public:
     bool isBalanced() const; //TODO
     void print() const;
     bool empty() const;
+    int numFinder(Node<Key,Value>* holder)const;
 
     template<typename PPKey, typename PPValue>
     friend void prettyPrintBST(BinarySearchTree<PPKey, PPValue> & tree);
@@ -247,6 +248,7 @@ protected:
     virtual void nodeSwap( Node<Key,Value>* n1, Node<Key,Value>* n2) ;
 
     // Add helper functions here
+    void helpClear(Node<Key,Value>* holder);
 
 
 protected:
@@ -267,6 +269,9 @@ template<class Key, class Value>
 BinarySearchTree<Key, Value>::iterator::iterator(Node<Key,Value> *ptr)
 {
     // TODO
+    //ey() =ptr->getKey();
+    //current_->getValue() = ptr->getValue();
+    current_=ptr;
 }
 
 /**
@@ -276,6 +281,7 @@ template<class Key, class Value>
 BinarySearchTree<Key, Value>::iterator::iterator() 
 {
     // TODO
+    current_ = NULL;
 
 }
 
@@ -309,6 +315,10 @@ BinarySearchTree<Key, Value>::iterator::operator==(
     const BinarySearchTree<Key, Value>::iterator& rhs) const
 {
     // TODO
+    if(current_==rhs.current_){
+      return true;
+    }
+    return false;
 }
 
 /**
@@ -321,6 +331,11 @@ BinarySearchTree<Key, Value>::iterator::operator!=(
     const BinarySearchTree<Key, Value>::iterator& rhs) const
 {
     // TODO
+    //return (this->getKey()!=rhs->getKey() &&this->getValue()!=rhs->getValue());
+    if(current_!=rhs.current_){
+      return true;
+    }
+    return false;
 
 }
 
@@ -332,7 +347,30 @@ template<class Key, class Value>
 typename BinarySearchTree<Key, Value>::iterator&
 BinarySearchTree<Key, Value>::iterator::operator++()
 {
+
     // TODO
+    //this->Value +=1;
+    //double check this
+    if(current_->getRight()!=NULL){
+      current_=current_->getRight();
+      while(current_->getLeft()!=NULL){
+        current_=current_->getLeft();
+      }
+  
+    }
+    else{
+      Node<Key,Value>* temp;
+      temp = current_->getParent();
+      while(temp!=NULL&&temp->getRight()==current_ ){
+        current_=temp;
+        temp=temp->getParent();
+      }
+      current_=temp;
+
+
+    }
+    return *this;
+
 
 }
 
@@ -356,12 +394,14 @@ template<class Key, class Value>
 BinarySearchTree<Key, Value>::BinarySearchTree() 
 {
     // TODO
+    root_=NULL;
 }
 
 template<typename Key, typename Value>
 BinarySearchTree<Key, Value>::~BinarySearchTree()
 {
     // TODO
+    clear();
 
 }
 
@@ -445,6 +485,52 @@ template<class Key, class Value>
 void BinarySearchTree<Key, Value>::insert(const std::pair<const Key, Value> &keyValuePair)
 {
     // TODO
+    //must use .first since node not yet create
+    //empty case
+    if(root_==NULL){
+      root_ = new Node<Key,Value>(keyValuePair.first,keyValuePair.second,nullptr);
+      return;
+    }
+    Node<Key,Value>* temp=root_;
+    Node<Key,Value>* trackp=NULL;
+    while(temp!=NULL){
+      //track parent
+      trackp=temp;
+      if(temp->getKey()>keyValuePair.first){
+        temp=temp->getLeft();
+
+      }
+      else if(temp->getKey()<keyValuePair.first){
+        temp=temp->getRight();
+      }
+      else if(temp->getKey()==keyValuePair.first){
+        temp->setValue(keyValuePair.second);
+        //needto return to stpo the loop
+        return;
+      }
+      //parentnode
+      //Node<Key,Value>* temp2= new Node<Key,Value>(keyValuePair.first,keyValuePair.second,trackp);
+      //set parent
+      // if(trackp->getKey()>keyValuePair.first){
+      //   trackp->setLeft(temp2);
+      //   //temp2->setParent(trackp);
+      // }
+      // else if(keyValuePair.first>trackp->getKey()){
+      //   trackp->setRight(temp2);
+      //   //temp2->setParent(trackp);
+      // }
+    }
+    Node<Key,Value>* temp2=new Node<Key,Value>(keyValuePair.first,keyValuePair.second,trackp);
+    if(trackp->getKey()>keyValuePair.first){
+      trackp->setLeft(temp2);
+      temp2->setParent(trackp);
+    }
+    else if(keyValuePair.first>trackp->getKey()){
+      trackp->setRight(temp2);
+      temp2->setParent(trackp);
+    }
+    return;
+
 }
 
 
@@ -457,6 +543,117 @@ template<typename Key, typename Value>
 void BinarySearchTree<Key, Value>::remove(const Key& key)
 {
     // TODO
+    //empty,leaf,1 child,2 cild
+    if(internalFind(key)==NULL){
+      return;
+    }
+    Node<Key,Value>* temp=internalFind(key);
+    //std::cout<<"working1"<<std::endl;
+    //leaf but its the only item in the tree
+    if(temp==root_ && temp->getLeft()==NULL&&temp->getRight()==NULL){
+      root_=NULL;
+      delete temp;
+      return;
+    }
+    //std::cout<<"working2"<<std::endl;
+    //leaf but with a parent
+    if(temp->getLeft()==NULL&&temp->getRight()==NULL &&temp->getParent()->getLeft()==temp){
+      temp->getParent()->setLeft(NULL);
+      delete temp;
+      return;
+    }
+    //std::cout<<"working3"<< std::endl;
+    if(temp->getLeft()==NULL&&temp->getRight()==NULL && temp->getParent()->getRight()==temp){
+      temp->getParent()->setRight(NULL);
+      delete temp;
+      return;
+    }
+    //std::cout<<"working"<<std::endl;
+    //1 child onl
+    if(temp->getLeft()!=NULL && temp->getRight()==NULL){
+      //temp->nodeSwap(temp->getLeft());
+      //std::cout<<"working start"<<std::endl;
+      Node<Key,Value>* cHolder=temp->getLeft();
+      Node<Key,Value>* pHolder=temp->getParent();
+      //std::cout<<"working start of the sighting"<<std::endl;
+      if(root_==temp){
+        root_=temp->getLeft();
+        temp->getLeft()->setParent(NULL);
+      }
+      else if(temp->getParent()->getLeft()==temp){
+        temp->getParent()->setLeft(temp->getLeft());
+      }
+      else{
+        temp->getParent()->setRight(temp->getLeft());
+      }
+      //std::cout<<"working after first sighting"<<std::endl;
+      //nodeSwap(temp->getLeft(),temp);
+      cHolder->setParent(pHolder);
+      delete temp;
+      return;
+    }
+    //1 child on right
+    Node<Key,Value>* cholder2=temp->getRight();
+    Node<Key,Value>* pHolder2=temp->getParent();
+    if(temp->getLeft()==NULL && temp->getRight()!=NULL){
+      //std::cout<<"working inside second if statement"<<std::endl;
+      if(root_==temp){
+        root_=temp->getRight();
+        temp->getRight()->setParent(NULL);
+      }
+      else if(temp->getParent()->getRight()==temp){
+        temp->getParent()->setRight(temp->getRight());
+      }
+      else{
+        temp->getParent()->setLeft(temp->getRight());
+      }
+      cholder2->setParent(pHolder2);
+      //nodeSwap(temp->getRight(),temp);
+      //temp->getParent()->setRight(NULL);
+      delete temp;
+      return;
+    }
+    //2child
+
+    if(temp->getLeft()!=NULL && temp->getRight()!=NULL){
+      //nodeSwap(temp,tempy);
+      //std::cout<<"working start of if statement"<<std::endl;
+      Node<Key,Value>* tempy=predecessor(temp);
+      nodeSwap(temp,tempy);
+      //added to combine vals
+      //temp=tempy;
+      Node<Key,Value>* chiHolder=temp->getLeft();
+      Node<Key,Value>* parHolder=temp->getParent();
+      //nodeSwap(temp,tempy);
+      if(temp->getParent()==NULL){
+        //nodeSwap(temp,tempy);
+        //root_=temp->getRight();
+        root_=chiHolder;
+      }
+      else if(parHolder->getLeft()==temp){
+        //nodeSwap(temp,tempy);
+        parHolder->setLeft(chiHolder);
+      }
+      // else if(chiHolder!=NULL){
+      //   chiHolder->setParent(parHolder);
+      // }
+      else{
+        //nodeSwap(temp,tempy);
+        parHolder->setRight(chiHolder);
+      }
+      if(chiHolder!=NULL){
+        chiHolder->setParent(parHolder);
+      }
+      // if(temp->getLeft()!=NULL){
+      //   temp->getLeft()->getParent()->setLeft(temp->getParent());
+      // }
+      //temp->nodeSwap(tempy,temp);
+    
+      delete temp;
+      return;
+    }
+    
+
 }
 
 
@@ -466,6 +663,25 @@ Node<Key, Value>*
 BinarySearchTree<Key, Value>::predecessor(Node<Key, Value>* current)
 {
     // TODO
+    Node<Key,Value>* temp=current;
+    //there left child so have to go leftt adn then all the way right
+    if(temp->getLeft()!=NULL){
+      temp=temp->getLeft();
+      while(temp->getRight()!=NULL){
+        temp=temp->getRight();
+      }
+      return temp;
+    }
+    //no lef tso go up and to the right
+    else{
+      temp=temp->getParent();
+      while(temp!=NULL&&temp->getLeft()==current){
+        current=temp;
+        temp=temp->getParent();
+      }
+      return temp;
+    }
+    return temp;
 }
 
 
@@ -477,8 +693,24 @@ template<typename Key, typename Value>
 void BinarySearchTree<Key, Value>::clear()
 {
     // TODO
+    if(root_==NULL){
+      return;
+    }
+    helpClear(root_);
+    root_=NULL;
+  
 }
-
+template<typename Key,typename Value>
+void BinarySearchTree<Key,Value>::helpClear(Node<Key,Value>* holder){
+  if(holder==NULL){
+    return;
+  }
+  Node<Key,Value>* l=holder->getLeft();
+  helpClear(l);
+  Node<Key,Value>* r=holder->getRight();
+  helpClear(r);
+  delete holder;
+}
 
 /**
 * A helper function to find the smallest node in the tree.
@@ -488,6 +720,15 @@ Node<Key, Value>*
 BinarySearchTree<Key, Value>::getSmallestNode() const
 {
     // TODO
+  if(root_==NULL){
+    return NULL;
+  }
+  Node<Key,Value>* temp=root_;
+  while(temp->getLeft()!=NULL){
+    temp=temp->getLeft();
+  }
+  return temp;
+  
 }
 
 /**
@@ -499,6 +740,23 @@ template<typename Key, typename Value>
 Node<Key, Value>* BinarySearchTree<Key, Value>::internalFind(const Key& key) const
 {
     // TODO
+  Node<Key,Value>* temp = root_;
+  while(temp!=NULL){
+    if(temp->getKey()==key){
+      return temp;
+    }
+    else if(temp->getKey()>key){
+      temp=temp->getLeft();
+    }
+    else{
+      temp=temp->getRight();
+    }
+  }
+  if(temp==NULL){
+    return NULL;
+  }
+  return NULL;
+  
 }
 
 /**
@@ -508,8 +766,48 @@ template<typename Key, typename Value>
 bool BinarySearchTree<Key, Value>::isBalanced() const
 {
     // TODO
-}
+    if(root_==NULL){
+      return true;
+    }
+    if(numFinder(root_)==-1){
+      return false;
+    }
+    else{
+      return true;
+    }
 
+}
+//dont forget to include in the .h
+template<typename Key,typename Value>
+int BinarySearchTree<Key,Value>::numFinder(Node<Key,Value>* holder) const{
+  if(holder==NULL){
+    return 0;
+  }
+  //ill have -1 as the unbalanced meaning
+  int leftR=numFinder(holder->getLeft());
+  int rightR=numFinder(holder->getRight());
+  if(leftR==-1){
+    return -1;
+  }
+  if(rightR==-1){
+    return -1;
+  }
+  if(leftR-rightR>1){
+    return -1;
+  }
+  if(rightR-leftR>1){
+    return -1;
+  }
+  else{
+    if(leftR>rightR){
+      return 1+leftR;
+    }
+    else{
+      return 1+rightR;
+    }
+  }
+
+}
 
 
 template<typename Key, typename Value>
